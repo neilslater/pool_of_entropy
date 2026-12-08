@@ -3,8 +3,9 @@
 require 'pool_of_entropy/version'
 require 'pool_of_entropy/core_prng'
 
-# This class models a random number generator that can mix user input into
-# the generation mechanism in a few different ways.
+# This game-oriented PRNG lets players influence their rolls with personal data.
+# It is not intended to be cryptographically secure; use SecureRandom for secrets.
+# See {file:CAVEATS.md} for the limits of the dice analogy.
 #
 # An object of the class has an internal state for generating numbers, plus
 # holds processed user data for "mixing" into the output.
@@ -14,10 +15,10 @@ require 'pool_of_entropy/core_prng'
 #  prng.rand( 20 )
 #  # E.g. => 12
 #
-# @example A customised PRNG, seeded with some user data, using webcam for "true" randomness
-#  prng = PoolOfEntropy.new :size => 4, :blank => true, :seeds = [ 'My Name' ]
+# @example A customised PRNG, seeded with some user data, using image bytes from a hypothetical webcam
+#  prng = PoolOfEntropy.new :size => 4, :blank => true, :seeds => [ 'My Name' ]
 #  loop do
-#    prng.add_to_pool( Webcam.image.bytes ) # Imagined Webcam interface
+#    prng.add_to_pool( Webcam.image_bytes ) # Hypothetical interface returning a String
 #    prng.rand( 20 )
 #    # E.g. => 12
 #    sleep 5
@@ -30,8 +31,10 @@ class PoolOfEntropy
   # @option options [Boolean] :blank, if true then initial state is all zeroes, otherwise use SecureRandom
   # @option options [Array<#to_s,nil>] :seeds, if provided these are sent to #add_to_pool during initialize
   # @return [PoolOfEntropy]
+  # @raise [TypeError] if options is not a Hash, seeds is not an Array, or size cannot be converted
+  # @raise [ArgumentError] if size cannot be converted or is outside 1..256
   def initialize(options = {})
-    raise TypeError, "Expecting an options hash, got #{options.inspect}" unless options.is_a? Hash
+    raise TypeError, 'Expected an options Hash' unless options.is_a? Hash
 
     size = size_from_options(options)
 
@@ -45,6 +48,12 @@ class PoolOfEntropy
     @fixed_modifier = nil
   end
 
+  # Diagnostic representation omitting state, seeds, and modifiers.
+  # @return [String] redacted representation
+  def inspect
+    '#<PoolOfEntropy state=[REDACTED]>'
+  end
+
   # Cloning creates a deep copy with identical PRNG state and modifiers
   # @return [PoolOfEntropy]
   def clone
@@ -55,11 +64,11 @@ class PoolOfEntropy
     copy
   end
 
-  # Same functionality as Kernel#rand or Random#rand, but using
-  # current pool state to generate number, and including zero, one or
+  # Generates a number from current pool state, including zero, one, or
   # two modifiers that are in effect.
-  # @param [Integer,Range] max if 0 then will return a Float
-  # @return [Float,Fixnum,Bignum] type depends on value of max
+  # Non-range arguments use to_i.abs; zero requests a Float.
+  # @param [#to_i,Range] max numeric bound or inclusive integer range
+  # @return [Float,Integer,nil] type depends on max; nil for descending ranges
   def rand(max = 0)
     return rand_from_range(max) if max.is_a? Range
 
@@ -162,16 +171,16 @@ class PoolOfEntropy
     size = 1
     if options[:size]
       size = Integer(options[:size])
-      raise ArgumentError, "Size of pool must be in Range 1..256, got #{size}" if size < 1 || size > 256
+      raise ArgumentError, 'Size of pool must be in Range 1..256' if size < 1 || size > 256
     end
     size
+  rescue TypeError, ArgumentError => e
+    raise e.class, 'Expected a pool size convertible to Integer in 1..256', cause: nil
   end
 
   def seed_from_options(options)
     return unless options[:seeds]
-    unless options[:seeds].is_a? Array
-      raise TypeError, "Expected value for :seeds to be an Array, got #{options[:seeds].inspect}"
-    end
+    raise TypeError, 'Expected value for :seeds to be an Array' unless options[:seeds].is_a? Array
 
     options[:seeds].each do |seed|
       add_to_pool(seed)

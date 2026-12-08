@@ -1,24 +1,21 @@
 # PoolOfEntropy
 [![Gem Version](https://badge.fury.io/rb/pool_of_entropy.png)](http://badge.fury.io/rb/pool_of_entropy)
 
-PoolOfEntropy is a pseudo random number generator (PRNG) based on secure hashes,
+PoolOfEntropy is a game-oriented pseudo random number generator (PRNG) based on SHA-512,
 intended to bring back the feeling of 'personal agency' that some gamers may feel when rolling
 their *own* dice. An instance of the PoolOfEntropy class could be assigned to a player, or
 to each die in a game, and it can be influenced (similar to throwing a die differently), or
 personalised by feeding in arbitrary data (e.g. a picture of the player, a favourite saying).
-It can handle these influences whilst remaining unbiased and fair on each roll.
+The aim is to let players influence their rolls without choosing the result,
+much as they would with their own fair dice.
 
-PoolOfEntropy is *probably* secure when used appropriately, and in a very limited sense.
-However, cryptographic security is not its purpose. The core purpose is for playing with
-random number generation and non-standard sources of entropy. The choice of name is
-supposed to reflect this.
-
-If you are looking for a secure PRNG in Ruby, good for generating session codes or
-server-side secrets, use the standard library SecureRandom.
+PoolOfEntropy is not a cryptographically secure PRNG, and is not intended to be.
+Use SecureRandom for security-sensitive values. Known inputs can influence play
+without adding meaningful cryptographic entropy; see [the caveats](CAVEATS.md).
 
 If you think that rolling all your dice on an anonymous server has removed a little bit of soul
 from your game sessions, or if you want to generate unbiased random numbers using input from your
-laptop's microphone or mobile's accellerometer as a source, then PoolOfEntropy might be for you.
+laptop's microphone or mobile's accelerometer as a source, then PoolOfEntropy might be for you.
 
 ## Installation
 
@@ -50,12 +47,9 @@ Or
 
     pool = PoolOfEntropy.new :size => 24, :blank => true
 
-The :size parameter sets the amount of randomness that the pool
-can store, in multiples of 512 bits (or 64 bytes). The default
-size of 1 is fastest, and has a good distribution of values
-statistically. Larger pool sizes (up to 256) will calculate a
-little slower, but can be used to buffer more entropy from
-the #add_to_pool method.
+The :size parameter sets state capacity in multiples of 512 bits (64 bytes),
+from 1 to 256 blocks. The default size of 1 is fastest. Larger pools require more
+hashing work.
 
 Sizes are converted with Ruby's `Integer` conversion and then checked against
 1..256 before allocating state. For example, `'2'` selects two blocks and `1.5`
@@ -63,7 +57,9 @@ selects one. An omitted, nil, or false `:size` uses the default of one block.
 
 Setting :blank to true starts the pool with the entire pool
 zero, so that repeatedly using the generator in exactly the
-same way will return the same values.
+same way will return the same values. Known seeds and subsequent inputs also
+allow deterministic replay from a known starting state. The default instead
+initialises state with bytes from SecureRandom.
 
 ### Get a random number.
 
@@ -119,7 +115,7 @@ to throw them in.
     # The two modifier types "stack", and this is modified twice
     pool.modify_next( 'And I really mean it!' ).rand( 20 )
 
-### Remove modfiers.
+### Remove modifiers.
 
     # Just the "all" modifier
     pool.modify_all( nil )
@@ -132,22 +128,19 @@ to throw them in.
 
 ### Alter internal state of pool.
 
-This mixes in any entropy in the supplied
-data, and changes the deterministic sequence going forward. This is
-analogous to long-term alterations to dice, the environment, or
-person throwing the dice.
+This mixes the influence of your data into the pool and changes the sequence
+going forward. This is analogous to long-term alterations to dice, the
+environment, or the person throwing the dice.
 
     pool.add_to_pool( 'Purple is my favourite colour.' )
 
-All the inputs can be any length String, from any source. If the data
-contains *any* "true randomness" (however you want to define it, and however
-the String is formatted), then PoolOfEntropy
-will process that (using SHA-512) into unbiased results.
+Inputs can be Strings of any length, from any source. A name, photograph, or
+favourite phrase can make a sequence personal. You know what you supplied, but
+you need not know how it will affect the next roll: that surprise is part of the
+appeal ([caveat](CAVEATS.md#surprise-and-personal-agency)).
 
-If you care
-about your own source of randomness being more "important" than
-the initial state of the PRNG or its deterministic progression,
-then make use of the modifiers and/or add data to the pool frequently.
+If you want your own input to have a more immediate influence on play, use the
+modifiers and/or add data to the pool frequently.
 
 ### Byte inputs and conversion failures
 
@@ -177,8 +170,15 @@ ignored, and every adjustment is validated and copied as binary bytes before
 the read changes state. Invalid adjustment input leaves the next output
 unchanged, even when the invalid item follows valid adjustments.
 
+### State and diagnostics
+
+`inspect` omits state, seeds, and modifiers. The core `state` accessor and Marshal
+persistence explicitly export state; see the [persistence recipe](RECIPES.md) and
+its [caveat](CAVEATS.md#state-and-persistence).
+
 ## More information
 
+ * [Influence, randomness, and caveats](CAVEATS.md)
  * [Rationale](RATIONALE.md)
  * [Recipes and Suggestions](RECIPES.md)
  * [Dieharder test of statistical randomness](DIEHARDER_TEST.md)

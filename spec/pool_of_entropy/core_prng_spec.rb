@@ -3,7 +3,11 @@
 require 'spec_helper'
 
 describe PoolOfEntropy::CorePRNG do
-  shared_examples 'an adjustable reader' do |prng, read|
+  before do
+    allow(SecureRandom).to receive(:random_bytes) { |length| 'S' * length }
+  end
+
+  shared_examples 'an adjustable reader' do |read|
     let(:original) { prng.clone }
     let(:copy) { original.clone }
 
@@ -95,10 +99,21 @@ describe PoolOfEntropy::CorePRNG do
       )
     end
 
-    it 'deeps clone the internal state string' do
-      prng_orig = described_class.new
-      prng_copy = prng_orig.clone
-      expect(prng_copy.state).not_to be prng_orig.state
+    %i[original copy].each do |changed|
+      it "isolates mutations of the #{changed}" do
+        original = described_class.new(3, 'S' * 192, 1)
+        copy = original.clone
+        reference = original.clone
+        (changed == :original ? original : copy).update('independent branch')
+        expect((changed == :original ? copy : original).read_hex).to eql reference.read_hex
+      end
+    end
+
+    it 'returns an independent state export' do
+      prng = described_class.new(1, 'S' * 64)
+      reference = prng.clone
+      prng.state.replace('changed export')
+      expect(prng.read_hex).to eql reference.read_hex
     end
   end
 
@@ -129,43 +144,24 @@ describe PoolOfEntropy::CorePRNG do
     end
   end
 
-  instance01 = described_class.new
-  instance01.update('QWertyuiopp')
-  instance01.update('Asdfghjkjl')
-  instance01.update('Zxcvbnm')
-
-  pool_types = [
-    [
-      'default instance',
-      described_class.new
-    ],
-    [
-      'instance with 2KB pool size',
-      described_class.new(32)
-    ],
-    [
-      'instance with initial state all 0',
-      described_class.new(1, "\x0" * 64)
-    ],
-    [
-      'instance with fixed initial state',
-      described_class.new(5, 'fiver' * 64, 3)
-    ],
-    [
-      'instance cloned from 2KB instance',
-      described_class.new(32).clone
-    ],
-    [
-      'instance that has been updated with user data',
-      instance01
-    ]
-  ]
-
-  # NB "probability" and "randomness" tests in the following block are very light, just
-  # intended to capture high-level failures in logic. See DIEHARDER_TEST.md for thorough
-  # checks on statistical randomness of PoolOfEntropy::CorePRNG
-  pool_types.each do |prng_name, prng|
+  # Distinctness and distribution samples below are smoke checks, not proof of randomness.
+  # Immutable inputs build a fresh generator for every example.
+  [
+    ['default-size state', 1, 'S' * 64, 0, []],
+    ['2KB state', 32, 'S' * 2048, 0, []],
+    ['zeroed state', 1, "\x0" * 64, 0, []],
+    ['fixed state with a nonzero index', 5, 'fiver' * 64, 3, []],
+    ['state updated with user data', 1, 'S' * 64, 0, %w[QWertyuiopp Asdfghjkjl Zxcvbnm]]
+  ].each do |prng_name, size, state, index, updates|
+    state.freeze
+    updates.freeze
     context "with #{prng_name}" do
+      let(:prng) do
+        described_class.new(size, state, index).tap do |generator|
+          updates.each { |data| generator.update(data) }
+        end
+      end
+
       describe '#read_bytes' do
         it 'always returns a 16 byte string' do
           100.times { expect(prng.read_bytes.length).to be 16 }
@@ -183,7 +179,7 @@ describe PoolOfEntropy::CorePRNG do
           expect(Set[*(1..100).map { prng.read_bytes('654321') }].size).to be 100
         end
 
-        it_behaves_like 'an adjustable reader', prng, ->(reader, *args) { reader.read_bytes(*args) }
+        it_behaves_like 'an adjustable reader', ->(reader, *args) { reader.read_bytes(*args) }
       end
 
       describe '#read_hex' do
@@ -207,7 +203,7 @@ describe PoolOfEntropy::CorePRNG do
           expect(Set[*(1..100).map { prng.read_hex('654321') }].size).to be 100
         end
 
-        it_behaves_like 'an adjustable reader', prng, ->(reader, *args) { reader.read_hex(*args) }
+        it_behaves_like 'an adjustable reader', ->(reader, *args) { reader.read_hex(*args) }
       end
 
       describe '#read_bignum' do
@@ -231,7 +227,7 @@ describe PoolOfEntropy::CorePRNG do
           expect(Set[*(1..100).map { prng.read_bignum('654321') }].size).to be 100
         end
 
-        it_behaves_like 'an adjustable reader', prng, ->(reader, *args) { reader.read_bignum(*args) }
+        it_behaves_like 'an adjustable reader', ->(reader, *args) { reader.read_bignum(*args) }
       end
 
       describe '#read_float' do
@@ -255,7 +251,7 @@ describe PoolOfEntropy::CorePRNG do
           expect(Set[*(1..100).map { prng.read_float('654321') }].size).to be 100
         end
 
-        it_behaves_like 'an adjustable reader', prng, ->(reader, *args) { reader.read_float(*args) }
+        it_behaves_like 'an adjustable reader', ->(reader, *args) { reader.read_float(*args) }
       end
 
       describe '#generate_integer' do
@@ -300,19 +296,43 @@ describe PoolOfEntropy::CorePRNG do
           expect(Set[*(1..100).map { prng.generate_integer((2**80) - 5, '654321') }].size).to be 100
         end
 
-        it_behaves_like 'an adjustable reader', prng,
-                        ->(reader, *args) { reader.generate_integer((2**64) - 3, *args) }
-      end
-
-      describe 'all read methods' do
-        it 'generate higher and lower values in sync' do
-          orders = reader_orders(prng)
-          expect(orders).to match(
-            int: orders[:hex], hex: orders[:hex], float: orders[:hex],
-            num: orders[:bytes], bytes: orders[:bytes]
-          )
+        it 'replays adjusted integers with the same arguments' do
+          copy = prng.clone
+          10.times do
+            expect(prng.generate_integer((2**64) - 3,
+                                         'adjustment')).to eql copy.generate_integer((2**64) - 3, 'adjustment')
+          end
         end
       end
+    end
+  end
+
+  describe 'reader conversions from common bytes' do
+    let(:prng) { described_class.new(1, "\0" * 64) }
+
+    before do
+      allow(prng).to receive(:read_bytes).and_return([0x123456789abcdef0, 0xfedcba9876543210].pack('Q>Q>'))
+    end
+
+    it 'converts bytes to hexadecimal' do
+      expect(prng.read_hex).to eq '123456789abcdef0fedcba9876543210'
+    end
+
+    it 'converts bytes to an unsigned integer' do
+      expect(prng.read_bignum).to eq 0x123456789abcdef0fedcba9876543210
+    end
+
+    it 'uses the first 53 bits for a float' do
+      expect(prng.read_float).to eq((0x123456789abcdef0 >> 11).to_f / (2**53))
+    end
+
+    it 'converts the first word into a bounded integer' do
+      expect(prng.generate_integer(16)).to eq 1
+    end
+
+    it 'uses one read when the integer interval is resolved by the first word' do
+      prng.generate_integer(16)
+      expect(prng).to have_received(:read_bytes).once
     end
   end
 

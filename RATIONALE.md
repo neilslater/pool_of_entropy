@@ -5,15 +5,14 @@
 Software PRNGs available are designed to produce data that cannot be statistically separated
 from an ideal unbiased "truly random" source. There are quite a few algorithms that can do that,
 with differing degrees of success. Current best-in-class generators are pretty good at creating
-psuedo random data that has no discernable pattern.
+pseudo random data that has no discernible pattern.
 
 Generators used for games also need another trait - they need to be unpredictable to the end users.
 Often that is not strictly true in the academic sense, for example a well-informed user with enough
-time and skill could predict the next output from Ruby's rand() method. However, when your really
-need secure numbers, you can use a Crytogaphically Secure PRNG (CSPRNG). Ruby's SecureRandom cannot
-be predicted from outside the system. Part of how CSPRNGs achieve unpredicatbility is by collecting
-entropy from sources within the computer - this might be timing of events from network cards and
-keyboard presses, or by sampling from deliberately noisy circuits.
+time and skill could predict the next output from Ruby's rand() method.
+For ordinary play, a more familiar meaning of unpredictable is simply that the
+player cannot foresee the next roll, even when their own actions help determine
+it. That is the sense explored here ([caveat](CAVEATS.md)).
 
 ## Properties of Dice
 
@@ -40,8 +39,7 @@ that excel at producing results that are statistically random. Ruby's rand() is 
 very good at that. Computer-based PRNGs can apparently be made closer to ideal unbiased
 randomness than physical dice (or at least beyond any realistic ability to measure it).
 
-Truly unpredictable sources are also easy enough to find. They make themselves unpredictable
-by collecting entropy from sources on the machines where they run, that no-one can predict.
+Sources such as SecureRandom also draw on randomness collected by the system.
 
 However, there has been a cost to the user's agency. If I was playing a game
 using one of these sources, even though it was fair in the sense that the outcomes were chosen
@@ -53,25 +51,28 @@ the dice yourself. I would be happy rolling computer dice, but only if somehow i
 
 ## What PoolOfEntropy Attempts To Do
 
-That is the mission of this gem: To create a simple PRNG where the results are connected as much
-as possible to the end user. This has to be achieved without compromising the
-good features of fairness and unpredictability that PRNGs and CSPRNGs have in general.
+That is the mission of this gem: To create a simple PRNG where the results are
+connected as much as possible to the end user. The aim is to preserve the feeling
+of a fair roll while giving the player a part in making it happen
+([caveat](CAVEATS.md#surprise-and-personal-agency)).
 
-Luckily this can be achieved using an approach that many CSPRNGs already use - using a
-data source to seed number generation. The main difference between PoolOfEntropy and
-regular CSPRNGs used to protect your computer on the internet is how this "entropy" is sourced.
-In a secure system, entropy is sourced from multiple places - anywhere that data can be
-gathered that an imagined attacker will have a hard time guessing the value. In PoolOfEntropy
-this is subverted - the end user supplies any data they like, and the gem treats it
-as entropy. Technically, if you were an attacker, this would not be called entropy at
-all (because you know the exact value) - however, to the machinery of the PRNG, or
-to me as a fellow player in a dice game, it counts just fine.
+The player supplies a name, favourite phrase, image, or any other data they like.
+They may know every byte of it and still have no idea what number will come out.
+For someone simply playing the game, that is a useful kind of unpredictability:
+they contribute to the result without consciously choosing it. Arguably, this
+is a rough philosophical model of throwing a fair die. The result feels like
+*their roll*, even though the machinery that produces it is software.
 
-By default PoolOfEntropy objects start off with some machine-collected entropy from SecureRandom
-to avoid trivial attacks (of always using the dice in the exact same way). You could view this
-as representing the environment or the die itself (all the scratches and imperfections that
-you cannot control, and have no influence over). Or, under an honour system of not repeating
-yourself you can switch off that default.
+"Influence" is a good word for what these contributions bring to the pool. Its
+technical contents are state, shaped by the starting point and subsequent input.
+The name PoolOfEntropy reflects the original idea of feeding personal data into
+random number generation; influence better captures what matters in this use.
+
+By default PoolOfEntropy starts with bytes from SecureRandom. You could view this
+as representing the environment or the die itself (all the scratches and
+imperfections you cannot control). Or, under an honour system of not repeating
+yourself, you can switch off that default with `blank: true`. Using the same inputs
+in the same way from that blank start will give the same rolls again.
 
 ## What PoolOfEntropy Does Not Do: Superstition
 

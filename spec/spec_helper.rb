@@ -37,15 +37,6 @@ def repeat_results(count = 10)
   Array.new(count) { Array(yield) }.flatten
 end
 
-def reader_orders(prng)
-  readers = (0..4).map { prng.clone }
-  results = (1..20).map do
-    { bytes: readers[0].read_bytes, hex: readers[1].read_hex, float: readers[2].read_float,
-      num: readers[3].read_bignum, int: readers[4].generate_integer(1_000_000_000) }
-  end
-  %i[int hex float num bytes].to_h { |key| [key, results.sort_by { |result| result[key] }] }
-end
-
 def state_lengths_after(prng, updates)
   updates.map do |data|
     prng.update(data)

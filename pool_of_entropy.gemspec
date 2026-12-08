@@ -10,7 +10,7 @@ Gem::Specification.new do |spec|
   spec.authors       = ['Neil Slater']
   spec.email         = ['slobo777@gmail.com']
   spec.summary       = 'Random number generator with extra features for gamers.'
-  spec.description   = 'PoolOfEntropy is a PRNG based on cryptographically secure PRNGs, ' \
+  spec.description   = 'PoolOfEntropy is a game-oriented PRNG based on SHA-512, ' \
                        "intended to bring back the feeling of 'personal luck' that some gamers " \
                        'feel when rolling their own dice.'
   spec.homepage      = 'https://github.com/neilslater/pool_of_entropy'
