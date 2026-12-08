@@ -3,6 +3,10 @@
 require 'spec_helper'
 
 describe PoolOfEntropy do
+  before do
+    allow(SecureRandom).to receive(:random_bytes) { |length| 'S' * length }
+  end
+
   describe '.new' do
     it 'instantiates a default object' do
       pool = described_class.new
@@ -30,14 +34,16 @@ describe PoolOfEntropy do
       end
     end
 
-    it 'defaults to unpredicatble internal state' do
+    it 'requests default state bytes from SecureRandom' do
       pool = described_class.new
-      expect((10..20).map { |x| pool.rand(x) }).not_to eql [8, 3, 0, 12, 11, 2, 4, 8, 1, 11, 18]
+      reference = PoolOfEntropy::CorePRNG.new(1, 'S' * 64)
+      expect(pool.rand).to eql reference.read_float
     end
 
     it 'accepts { :blank => false } as explicit statement of default' do
       pool = described_class.new(blank: false)
-      expect((10..20).map { |x| pool.rand(x) }).not_to eql [8, 3, 0, 12, 11, 2, 4, 8, 1, 11, 18]
+      reference = PoolOfEntropy::CorePRNG.new(1, 'S' * 64)
+      expect(pool.rand).to eql reference.read_float
     end
 
     it 'allows an initial blank internal state' do
@@ -68,43 +74,20 @@ describe PoolOfEntropy do
     end
   end
 
-  pool_types = [
-    [
-      'default instance',
-      described_class.new
-    ],
-    [
-      'instance with 2KB pool size',
-      described_class.new(size: 32)
-    ],
-    [
-      'instance with 1KB pool size, blank start',
-      described_class.new(size: 16, blank: true)
-    ],
-    [
-      'instance with default size, seeded',
-      described_class.new(blank: true, seeds: ['of change'])
-    ],
-    [
-      'instance cloned from another instance',
-      described_class.new(size: 3).clone
-    ],
-    [
-      'instance with maximum size, 16KB pool',
-      described_class.new(size: 256, blank: true, seeds: %w[dgeq dsfsf dsafsaf])
-    ]
-  ]
-
-  # NB "probability" and "randomness" tests in the following block are very light, just
-  # intended to capture high-level failures in logic. See DIEHARDER_TEST.md for thorough
-  # checks on statistical randomness of PoolOfEntropy::CorePRNG
-  pool_types.each do |pool_name, pool|
+  # Distinctness and distribution samples below are smoke checks, not proof of randomness.
+  # Fixed configuration and entropy keep these behavioral checks reproducible.
+  [
+    ['default instance', {}],
+    ['instance with 2KB pool size', { size: 32 }],
+    ['instance with 1KB pool size, blank start', { size: 16, blank: true }],
+    ['instance with default size, seeded', { blank: true, seeds: ['of change'].freeze }],
+    ['instance with maximum size, 16KB pool', { size: 256, blank: true, seeds: %w[dgeq dsfsf dsafsaf].freeze }]
+  ].each do |pool_name, options|
+    options.freeze
     context "with #{pool_name}" do
       subject(:pool_copy) { pool.clone }
 
-      before do
-        pool.clear_all_modifiers
-      end
+      let(:pool) { described_class.new(options) }
 
       describe '#clone' do
         it 'returns a deep copy with same state and modifiers' do
@@ -145,8 +128,8 @@ describe PoolOfEntropy do
           end
         end
 
-        # This is a very weak test of randomness, see DIEHARDER_TEST.md
-        it 'selects Integer values without obvious bias' do
+        # A deterministic smoke sample, not evidence of fairness or unpredictability.
+        it 'covers all d20 values in a deterministic smoke sample' do
           expect(Set[*(1..500).map { pool.rand(20) }].size).to be 20
         end
 
@@ -176,7 +159,7 @@ describe PoolOfEntropy do
       describe '#modify_next' do
         let(:bulk_queue_results) do
           repeat_results do
-            modifiers = (0..5).map { SecureRandom.hex }
+            modifiers = (0..5).map { |index| "modifier-#{index}" }
             pool_copy.modify_next(*modifiers)
             modifiers.map { pool_copy.rand == pool.modify_next(_1).rand } << outputs_match?(pool_copy, pool, count: 1)
           end
@@ -184,7 +167,7 @@ describe PoolOfEntropy do
 
         let(:incremental_queue_results) do
           repeat_results do
-            modifiers = (0..5).map { SecureRandom.hex }
+            modifiers = (0..5).map { |index| "modifier-#{index}" }
             matches = modifiers.map do |modifier|
               pool_copy.modify_next(modifier)
               pool_copy.rand == pool.modify_next(modifier).rand
@@ -204,7 +187,7 @@ describe PoolOfEntropy do
         it 'changes output value from next call to #rand' do
           pool_copy = pool.clone
           100.times do
-            modifier = SecureRandom.hex
+            modifier = 'fixed synthetic input'
             expect(pool_copy.modify_next(modifier).rand).not_to eql pool.rand
           end
         end
@@ -212,14 +195,14 @@ describe PoolOfEntropy do
         it 'changes output value consistently' do
           pool_copy = pool.clone
           100.times do
-            modifier = SecureRandom.hex
+            modifier = 'fixed synthetic input'
             expect(pool_copy.modify_next(modifier).rand).to eql pool.modify_next(modifier).rand
           end
         end
 
         it 'changes next output value but not future ones' do
           results = repeat_results(100) do
-            modifier = SecureRandom.hex
+            modifier = 'fixed synthetic input'
             [pool_copy.modify_next(modifier).rand != pool.rand, pool_copy.rand == pool.rand]
           end
           expect(results).to all be true
@@ -241,7 +224,7 @@ describe PoolOfEntropy do
       describe '#modify_all' do
         let(:reset_modifier_results) do
           repeat_results do
-            modifier = SecureRandom.hex
+            modifier = 'fixed synthetic input'
             changed = [pool_copy.modify_all(modifier).rand != pool.rand, pool_copy.rand != pool.rand]
             pool_copy.modify_all(nil)
             changed << outputs_match?(pool_copy, pool)
@@ -250,7 +233,7 @@ describe PoolOfEntropy do
 
         it 'changes output value from future calls to #rand' do
           results = repeat_results do
-            modifier = SecureRandom.hex
+            modifier = 'fixed synthetic input'
             [pool_copy.modify_all(modifier).rand != pool.rand, outputs_differ?(pool_copy, pool)]
           end
           expect(results).to all be true
@@ -258,7 +241,7 @@ describe PoolOfEntropy do
 
         it 'changes output value consistently' do
           results = repeat_results do
-            modifier = SecureRandom.hex
+            modifier = 'fixed synthetic input'
             [pool_copy.modify_all(modifier).rand == pool.modify_all(modifier).rand, outputs_match?(pool_copy, pool)]
           end
           expect(results).to all be true
@@ -267,12 +250,12 @@ describe PoolOfEntropy do
         it 'changes output value consistently with #modify_next' do
           pool_copy = pool.clone
           100.times do
-            modifier = SecureRandom.hex
+            modifier = 'fixed synthetic input'
             expect(pool_copy.modify_all(modifier).rand).to eql pool.modify_next(modifier).rand
           end
         end
 
-        it 'can be reset wih nil modifier' do
+        it 'can be reset with nil modifier' do
           expect(reset_modifier_results).to all be true
         end
       end
@@ -280,7 +263,7 @@ describe PoolOfEntropy do
       describe '#clear_all_modifiers' do
         let(:clear_next_results) do
           repeat_results do
-            pool_copy.modify_next(*(0..5).map { SecureRandom.hex })
+            pool_copy.modify_next(*(0..5).map { |index| "modifier-#{index}" })
             changed = pool_copy.rand != pool.rand
             pool_copy.clear_all_modifiers
             [changed, outputs_match?(pool_copy, pool)]
@@ -289,7 +272,7 @@ describe PoolOfEntropy do
 
         let(:clear_all_results) do
           repeat_results do
-            modifier = SecureRandom.hex
+            modifier = 'fixed synthetic input'
             changed = [pool_copy.modify_all(modifier).rand != pool.rand, pool_copy.rand != pool.rand]
             pool_copy.clear_all_modifiers
             changed << outputs_match?(pool_copy, pool)
@@ -298,8 +281,8 @@ describe PoolOfEntropy do
 
         let(:clear_combined_results) do
           repeat_results do
-            modifier = SecureRandom.hex
-            pool_copy.modify_next(*(0..5).map { SecureRandom.hex })
+            modifier = 'fixed synthetic input'
+            pool_copy.modify_next(*(0..5).map { |index| "modifier-#{index}" })
             changed = [pool_copy.modify_all(modifier).rand != pool.rand, pool_copy.rand != pool.rand]
             pool_copy.clear_all_modifiers
             changed << outputs_match?(pool_copy, pool)
@@ -322,7 +305,7 @@ describe PoolOfEntropy do
       describe '#add_to_pool' do
         let(:add_to_pool_results) do
           repeat_results do
-            user_data = SecureRandom.hex
+            user_data = 'fixed synthetic input'
             pool_copy.add_to_pool(user_data)
             pool.add_to_pool(user_data)
             outputs_match?(pool_copy, pool)

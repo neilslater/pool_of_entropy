@@ -5,15 +5,15 @@
 Software PRNGs available are designed to produce data that cannot be statistically separated
 from an ideal unbiased "truly random" source. There are quite a few algorithms that can do that,
 with differing degrees of success. Current best-in-class generators are pretty good at creating
-psuedo random data that has no discernable pattern.
+pseudo random data that has no discernible pattern.
 
 Generators used for games also need another trait - they need to be unpredictable to the end users.
 Often that is not strictly true in the academic sense, for example a well-informed user with enough
-time and skill could predict the next output from Ruby's rand() method. However, when your really
-need secure numbers, you can use a Crytogaphically Secure PRNG (CSPRNG). Ruby's SecureRandom cannot
-be predicted from outside the system. Part of how CSPRNGs achieve unpredicatbility is by collecting
-entropy from sources within the computer - this might be timing of events from network cards and
-keyboard presses, or by sampling from deliberately noisy circuits.
+time and skill could predict the next output from Ruby's rand() method.
+For security-sensitive numbers, use Ruby's SecureRandom, which draws on the
+platform's cryptographic randomness facilities. Statistical quality alone does
+not imply unpredictability. Entropy describes uncertainty about input from an
+observer's perspective; hashing known data does not create that uncertainty.
 
 ## Properties of Dice
 
@@ -53,25 +53,22 @@ the dice yourself. I would be happy rolling computer dice, but only if somehow i
 
 ## What PoolOfEntropy Attempts To Do
 
-That is the mission of this gem: To create a simple PRNG where the results are connected as much
-as possible to the end user. This has to be achieved without compromising the
-good features of fairness and unpredictability that PRNGs and CSPRNGs have in general.
+That is the mission of this gem: To create a simple PRNG whose results are
+connected to the end user, with dice-like statistical behavior. It is an
+experimental game tool, not a cryptographic security primitive.
 
-Luckily this can be achieved using an approach that many CSPRNGs already use - using a
-data source to seed number generation. The main difference between PoolOfEntropy and
-regular CSPRNGs used to protect your computer on the internet is how this "entropy" is sourced.
-In a secure system, entropy is sourced from multiple places - anywhere that data can be
-gathered that an imagined attacker will have a hard time guessing the value. In PoolOfEntropy
-this is subverted - the end user supplies any data they like, and the gem treats it
-as entropy. Technically, if you were an attacker, this would not be called entropy at
-all (because you know the exact value) - however, to the machinery of the PRNG, or
-to me as a fellow player in a dice game, it counts just fine.
+The user supplies data to personalise number generation. A name, favourite
+phrase, or image need not be unpredictable to anyone. Such inputs affect the
+sequence, but hashing them does not make them secret or add fresh entropy when
+they are already known. Pool size describes state capacity, not measured entropy
+or a proven security level.
 
-By default PoolOfEntropy objects start off with some machine-collected entropy from SecureRandom
-to avoid trivial attacks (of always using the dice in the exact same way). You could view this
-as representing the environment or the die itself (all the scratches and imperfections that
-you cannot control, and have no influence over). Or, under an honour system of not repeating
-yourself you can switch off that default.
+By default PoolOfEntropy starts with bytes from SecureRandom. You could view this
+as representing the environment or the die itself (the scratches and imperfections
+you cannot control). You can switch off that default with `blank: true`. Starting
+from known state and replaying the same inputs reproduces the same results. This
+can be useful for games and experiments, but is not a security guarantee. Use
+SecureRandom directly for secrets and other security-sensitive values.
 
 ## What PoolOfEntropy Does Not Do: Superstition
 

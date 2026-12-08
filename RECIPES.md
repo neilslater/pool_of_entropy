@@ -8,11 +8,10 @@ rand() or the Random class instead.
 
 ## DO NOT USE FOR: Communications Security
 
-Although PoolOfEntropy can produce numbers of suitable quality, and is based
-on a secure hash design, it is not proven secure and is never likely to be. In
-addition, it operates on the application level in a Ruby process, and direct access
-to that process would allow it to be compromised very easily. Use SecureRandom
-instead.
+PoolOfEntropy is an experimental game-oriented PRNG, with no established
+cryptographic security guarantee. A secure hash and statistical test results do
+not establish that guarantee. Use SecureRandom for security-sensitive numbers.
+Access to generator state allows replay of future output.
 
 ## Dice for Play-by-Mail
 
@@ -26,13 +25,9 @@ have rolled the dice themselves.
 
 To create and use a pool for a player:
 
-    # Depending on how many dice rolls will be made offline, I recommend
-    # a largish pool here. This 4KB pool, if completely filled with
-    # quality random data for a player, could generate over 6500 rolls of a d20
-    # that you might consider to be "rolled by the player" (in the sense that
-    # an infinitely powerful machine that knew the initial state before user
-    # data was added would need to see the results from that many rolls before it
-    # could figure out what the new state was)
+    # A 4KB state pool for personalisation. This describes storage capacity,
+    # not measured entropy, a security level, or a guaranteed number of
+    # unpredictable d20 rolls.
 
     freds_entropy = PoolOfEntropy.new :size => 64
 
@@ -45,18 +40,25 @@ To create and use a pool for a player:
     end
 
     # Save the pool for later use (example to file, but binary blob in database
-    # is also fine). Note you should encrypt this if players have access to the
-    # data and would know how to use PoolOfEntropy themselves.
+    # is also fine). Keep state confidential and protect it against tampering.
+    # This example assumes application-controlled, trusted storage.
 
     File.open( 'fred.pool', 'wb' ) { |file| file.write Marshal.dump( freds_entropy ) }
 
-    # Open the pool up later to use it
+    # Load only our trusted, untampered file; never player-supplied Marshal data.
 
     freds_entropy = File.open( 'fred.pool', 'rb' ) { |file| Marshal.load( file.read ) }
 
     # During the game, Fred rolls a die:
 
     result = freds_entropy.rand( 20 ) + 1
+
+`Marshal.load` can execute code when given untrusted data. The file must remain
+application-controlled and trusted against tampering before loading it; see
+[Ruby's Marshal security guidance](https://docs.ruby-lang.org/en/3.3/Marshal.html#module-Marshal-label-Security+considerations).
+Keeping stored state confidential and trusting its deserialization are separate
+requirements. Encryption alone does not establish that a file is safe to load.
+This recipe does not provide encryption or a secure storage format.
 
 The gem games_dice will accept a PoolOfEntropy object as a generator for a dice object:
 

@@ -42,3 +42,4 @@ jobs:
       - run: bundle exec rubocop --ignore-disable-comments
       - run: bundle exec bundle-audit check --update
       - run: bundle exec yard stats --list-undoc | grep -F '100.00% documented'
+      - run: bundle exec ruby scripts/check_package.rb

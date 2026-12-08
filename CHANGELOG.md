@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Redact generator inspection and constructor diagnostics without changing explicit
+  state exports or deterministic sequences. Clarify entropy, security, and trusted
+  persistence guidance, retaining the historical Dieharder report.
+- Correct public examples and return types, check executable examples, isolate
+  spec fixtures, and verify built gem contents and isolated loading in CI.
+
 - Raise the minimum supported Ruby version to 3.3.
 - Normalize core construction sizes consistently and validate size and block
   index before requesting default entropy. Accept frozen explicit state strings.

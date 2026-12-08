@@ -1,24 +1,24 @@
 # PoolOfEntropy
 [![Gem Version](https://badge.fury.io/rb/pool_of_entropy.png)](http://badge.fury.io/rb/pool_of_entropy)
 
-PoolOfEntropy is a pseudo random number generator (PRNG) based on secure hashes,
+PoolOfEntropy is an experimental, game-oriented pseudo random number generator (PRNG) based on SHA-512,
 intended to bring back the feeling of 'personal agency' that some gamers may feel when rolling
 their *own* dice. An instance of the PoolOfEntropy class could be assigned to a player, or
 to each die in a game, and it can be influenced (similar to throwing a die differently), or
 personalised by feeding in arbitrary data (e.g. a picture of the player, a favourite saying).
-It can handle these influences whilst remaining unbiased and fair on each roll.
+It is designed to mix these influences into dice-like results.
 
-PoolOfEntropy is *probably* secure when used appropriately, and in a very limited sense.
-However, cryptographic security is not its purpose. The core purpose is for playing with
-random number generation and non-standard sources of entropy. The choice of name is
-supposed to reflect this.
+Cryptographic security is not its purpose, and this construction has not had a
+security review. The core purpose is experimenting with random number generation
+and personalisation. Statistical quality does not establish unpredictability or
+cryptographic security.
 
 If you are looking for a secure PRNG in Ruby, good for generating session codes or
 server-side secrets, use the standard library SecureRandom.
 
 If you think that rolling all your dice on an anonymous server has removed a little bit of soul
 from your game sessions, or if you want to generate unbiased random numbers using input from your
-laptop's microphone or mobile's accellerometer as a source, then PoolOfEntropy might be for you.
+laptop's microphone or mobile's accelerometer as a source, then PoolOfEntropy might be for you.
 
 ## Installation
 
@@ -50,12 +50,9 @@ Or
 
     pool = PoolOfEntropy.new :size => 24, :blank => true
 
-The :size parameter sets the amount of randomness that the pool
-can store, in multiples of 512 bits (or 64 bytes). The default
-size of 1 is fastest, and has a good distribution of values
-statistically. Larger pool sizes (up to 256) will calculate a
-little slower, but can be used to buffer more entropy from
-the #add_to_pool method.
+The :size parameter sets state capacity in multiples of 512 bits (64 bytes),
+from 1 to 256 blocks. The default size of 1 is fastest. Larger pools require more
+hashing work. Capacity is not a measurement of entropy or a security level.
 
 Sizes are converted with Ruby's `Integer` conversion and then checked against
 1..256 before allocating state. For example, `'2'` selects two blocks and `1.5`
@@ -63,7 +60,9 @@ selects one. An omitted, nil, or false `:size` uses the default of one block.
 
 Setting :blank to true starts the pool with the entire pool
 zero, so that repeatedly using the generator in exactly the
-same way will return the same values.
+same way will return the same values. Known seeds and subsequent inputs also
+allow deterministic replay from a known starting state. The default instead
+initialises state with bytes from SecureRandom.
 
 ### Get a random number.
 
@@ -119,7 +118,7 @@ to throw them in.
     # The two modifier types "stack", and this is modified twice
     pool.modify_next( 'And I really mean it!' ).rand( 20 )
 
-### Remove modfiers.
+### Remove modifiers.
 
     # Just the "all" modifier
     pool.modify_all( nil )
@@ -139,10 +138,10 @@ person throwing the dice.
 
     pool.add_to_pool( 'Purple is my favourite colour.' )
 
-All the inputs can be any length String, from any source. If the data
-contains *any* "true randomness" (however you want to define it, and however
-the String is formatted), then PoolOfEntropy
-will process that (using SHA-512) into unbiased results.
+Inputs can be Strings of any length, from any source. A name, photograph, or
+favourite phrase can personalise a sequence while being entirely known to other
+people. Hashing such data does not make it secret or create fresh entropy.
+Unpredictability depends on the source and what an observer already knows.
 
 If you care
 about your own source of randomness being more "important" than
@@ -176,6 +175,15 @@ Direct core read adjustments accept only Strings or nil. Nil adjustments are
 ignored, and every adjustment is validated and copied as binary bytes before
 the read changes state. Invalid adjustment input leaves the next output
 unchanged, even when the invalid item follows valid adjustments.
+
+### State and diagnostics
+
+`inspect` omits state, seeds, and modifiers. This reduces accidental disclosure in
+diagnostics; it is not access control or memory protection. The core `state`
+accessor and Marshal persistence deliberately export sensitive state. Anyone
+with the state and inputs can replay future output. Keep these exports private,
+and load Marshal data only from trusted, application-controlled storage protected
+against tampering; see the [persistence recipe](RECIPES.md).
 
 ## More information
 
