@@ -9,9 +9,8 @@ class PoolOfEntropy
   # An object of the class has internal state that is modified on each call to
   # #update or any #read_... method (internally the #read_... methods call #update).
   # The #read_... methods generate a pseudo-random number from the current
-  # state pool using SHA-512. This is an experimental game-oriented PRNG, not a
-  # cryptographic security primitive. Known starting state and inputs allow replay;
-  # hashing known inputs does not create entropy. Use SecureRandom for secrets.
+  # state pool using SHA-512. This is not intended to be a cryptographically secure
+  # PRNG; use SecureRandom for secrets. See {file:CAVEATS.md} for details.
   #
   # @example Using default internal state, initialised using SecureRandom.random_bytes
   #  prng = PoolOfEntropy::CorePRNG.new

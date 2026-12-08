@@ -1,20 +1,17 @@
 # PoolOfEntropy
 [![Gem Version](https://badge.fury.io/rb/pool_of_entropy.png)](http://badge.fury.io/rb/pool_of_entropy)
 
-PoolOfEntropy is an experimental, game-oriented pseudo random number generator (PRNG) based on SHA-512,
+PoolOfEntropy is a game-oriented pseudo random number generator (PRNG) based on SHA-512,
 intended to bring back the feeling of 'personal agency' that some gamers may feel when rolling
 their *own* dice. An instance of the PoolOfEntropy class could be assigned to a player, or
 to each die in a game, and it can be influenced (similar to throwing a die differently), or
 personalised by feeding in arbitrary data (e.g. a picture of the player, a favourite saying).
-It is designed to mix these influences into dice-like results.
+The aim is to let players influence their rolls without choosing the result,
+much as they would with their own fair dice.
 
-Cryptographic security is not its purpose, and this construction has not had a
-security review. The core purpose is experimenting with random number generation
-and personalisation. Statistical quality does not establish unpredictability or
-cryptographic security.
-
-If you are looking for a secure PRNG in Ruby, good for generating session codes or
-server-side secrets, use the standard library SecureRandom.
+PoolOfEntropy is not a cryptographically secure PRNG, and is not intended to be.
+Use SecureRandom for security-sensitive values. Known inputs can influence play
+without adding meaningful cryptographic entropy; see [the caveats](CAVEATS.md).
 
 If you think that rolling all your dice on an anonymous server has removed a little bit of soul
 from your game sessions, or if you want to generate unbiased random numbers using input from your
@@ -52,7 +49,7 @@ Or
 
 The :size parameter sets state capacity in multiples of 512 bits (64 bytes),
 from 1 to 256 blocks. The default size of 1 is fastest. Larger pools require more
-hashing work. Capacity is not a measurement of entropy or a security level.
+hashing work.
 
 Sizes are converted with Ruby's `Integer` conversion and then checked against
 1..256 before allocating state. For example, `'2'` selects two blocks and `1.5`
@@ -131,22 +128,19 @@ to throw them in.
 
 ### Alter internal state of pool.
 
-This mixes in any entropy in the supplied
-data, and changes the deterministic sequence going forward. This is
-analogous to long-term alterations to dice, the environment, or
-person throwing the dice.
+This mixes the influence of your data into the pool and changes the sequence
+going forward. This is analogous to long-term alterations to dice, the
+environment, or the person throwing the dice.
 
     pool.add_to_pool( 'Purple is my favourite colour.' )
 
 Inputs can be Strings of any length, from any source. A name, photograph, or
-favourite phrase can personalise a sequence while being entirely known to other
-people. Hashing such data does not make it secret or create fresh entropy.
-Unpredictability depends on the source and what an observer already knows.
+favourite phrase can make a sequence personal. You know what you supplied, but
+you need not know how it will affect the next roll: that surprise is part of the
+appeal ([caveat](CAVEATS.md#surprise-and-personal-agency)).
 
-If you care
-about your own source of randomness being more "important" than
-the initial state of the PRNG or its deterministic progression,
-then make use of the modifiers and/or add data to the pool frequently.
+If you want your own input to have a more immediate influence on play, use the
+modifiers and/or add data to the pool frequently.
 
 ### Byte inputs and conversion failures
 
@@ -178,15 +172,13 @@ unchanged, even when the invalid item follows valid adjustments.
 
 ### State and diagnostics
 
-`inspect` omits state, seeds, and modifiers. This reduces accidental disclosure in
-diagnostics; it is not access control or memory protection. The core `state`
-accessor and Marshal persistence deliberately export sensitive state. Anyone
-with the state and inputs can replay future output. Keep these exports private,
-and load Marshal data only from trusted, application-controlled storage protected
-against tampering; see the [persistence recipe](RECIPES.md).
+`inspect` omits state, seeds, and modifiers. The core `state` accessor and Marshal
+persistence explicitly export state; see the [persistence recipe](RECIPES.md) and
+its [caveat](CAVEATS.md#state-and-persistence).
 
 ## More information
 
+ * [Influence, randomness, and caveats](CAVEATS.md)
  * [Rationale](RATIONALE.md)
  * [Recipes and Suggestions](RECIPES.md)
  * [Dieharder test of statistical randomness](DIEHARDER_TEST.md)

@@ -8,14 +8,8 @@ and results. It has not been rerun as part of the documentation review and does
 not describe validation of today's implementation.
 
 Dieharder looks for statistical patterns such as bias and short cycles in a
-large stream of output. Passing does not prove cryptographic security or
-unpredictability. Repeated failures can motivate investigation, but a result
-must be interpreted with the test configuration and data source in mind.
-
-The recorded run below reported no WEAK results. The expected number and
-probability of WEAK results depend on the thresholds, number of tests, and their
-dependencies; there is no universal probability of a clean pass. The table is
-evidence about this particular historical run, not a present security assurance.
+large stream of output. The recorded run below reported no WEAK results
+([caveat](CAVEATS.md#pool-size-and-statistical-quality)).
 
 ## Date run: 9-12 May 2014
 

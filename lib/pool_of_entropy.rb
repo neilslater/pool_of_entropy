@@ -3,8 +3,9 @@
 require 'pool_of_entropy/version'
 require 'pool_of_entropy/core_prng'
 
-# This experimental game-oriented PRNG mixes user input into generation in
-# a few different ways. Use SecureRandom for security-sensitive values.
+# This game-oriented PRNG lets players influence their rolls with personal data.
+# It is not intended to be cryptographically secure; use SecureRandom for secrets.
+# See {file:CAVEATS.md} for the limits of the dice analogy.
 #
 # An object of the class has an internal state for generating numbers, plus
 # holds processed user data for "mixing" into the output.

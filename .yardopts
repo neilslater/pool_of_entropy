@@ -5,5 +5,6 @@ lib/**/*.rb
 README.md
 RECIPES.md
 RATIONALE.md
+CAVEATS.md
 LICENSE.txt
 DIEHARDER_TEST.md
