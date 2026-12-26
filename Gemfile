@@ -12,5 +12,5 @@ gem 'ncs_rubocop_conf',
     require: false
 gem 'rake', '~> 13.2'
 gem 'rspec', '~> 3.13'
-gem 'simplecov', '~> 1.0'
+gem 'simplecov', '~> 1.3.3'
 gem 'yard', '~> 0.9.37'
